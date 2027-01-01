@@ -26,3 +26,8 @@ nav button.on{color:var(--ink);box-shadow:inset 0 3px var(--gold)}
 dialog{border:0;border-radius:12px;background:var(--card);color:var(--ink);width:min(90vw,380px)}
 #toast{position:fixed;bottom:80px;left:16px;right:16px;background:#000d;color:#fff;padding:12px;border-radius:8px;text-align:center}
 #toast:empty{display:none}
+#eye{width:auto;margin:0 0 0 8px;padding:4px 10px;background:#ffffff22}
+li.chart{display:grid;grid-template-columns:1fr auto;gap:4px 10px}
+li.chart .bar{grid-column:1/-1;background:#8883;height:8px}
+li.chart small{grid-column:1/-1}
+body.private #setup,body.private #saveSetup{display:none}

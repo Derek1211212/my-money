@@ -12,7 +12,7 @@
 </head>
 <body>
 <header>
-  <p>Total money</p><h1 id="total"></h1>
+  <p>Total money <button id="eye" aria-label="Hide balances">👁</button></p><h1 id="total"></h1>
   <div class="bar"><i id="fill"></i></div>
   <div class="split"><span>Liquid <b id="liquid"></b> <em id="pct"></em></span><span>Locked <b id="locked"></b></span></div>
 </header>
@@ -32,6 +32,13 @@
     <h2>Spent this month</h2><ul id="month"></ul>
     <h2>All entries</h2><ul id="log"></ul>
   </section>
+  <section id="insights" hidden>
+    <h2>Where your money goes</h2>
+    <select id="period" aria-label="Period"><option value="1">This month</option><option value="3">Last 3 months</option><option value="0">All time</option></select>
+    <p id="top"></p><ul id="share"></ul>
+    <h2>Spending over 6 months</h2><ul id="trend"></ul>
+    <h2>Spending habits</h2><ul id="stats"></ul>
+  </section>
   <section id="settings" hidden>
     <h2>Opening balances and liquidity</h2>
     <p class="hint">Tick the accounts you can spend from quickly.</p>
@@ -45,6 +52,7 @@
 <nav>
   <button data-tab="home" class="on">Home</button>
   <button data-tab="history">History</button>
+  <button data-tab="insights">Insights</button>
   <button data-tab="settings">Settings</button>
 </nav>
 <dialog id="dlg">

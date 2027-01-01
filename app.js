@@ -7,7 +7,8 @@ const $=id=>document.getElementById(id);
 // Money is stored in pesewas (whole numbers) to avoid rounding errors
 let data=JSON.parse(localStorage.getItem(KEY)||'null')||{
   accounts:NAMES.map(n=>({name:n,bal:0,liquid:!LOCKED.includes(n)})),log:[]};
-const fmt=p=>'GH₵ '+(p/100).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
+let hide=localStorage.getItem('myMoneyHide')==='1';
+const fmt=p=>hide?'GH₵ ••••':'GH₵ '+(p/100).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const toP=v=>Math.round(parseFloat(v)*100);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const sum=list=>list.reduce((t,x)=>t+x,0);
@@ -34,11 +35,58 @@ function render(){
       ?`<li><span>Dr ${e.exp} ${fmt(e.amt)}<small>Cr ${data.accounts[e.acc].name}, ${day} ${esc(e.note)}</small></span><button class="alt" data-undo="${e.id}">Delete</button></li>`
       :`<li><span>${data.accounts[e.acc].name}<small>Balance ${e.amt<0?'reduced':'increased'} by ${fmt(Math.abs(e.amt))}, ${day}</small></span></li>`;
   }).join('')||'<li>No entries yet. Record an expense on Home.</li>';
+  document.body.classList.toggle('private',hide);
+  $('eye').textContent=hide?'🙈':'👁';
+  $('eye').setAttribute('aria-label',hide?'Show balances':'Hide balances');
+  insights();
 }
+// A horizontal bar row: label, value and length relative to max
+const row=(label,value,v,max,note='')=>`<li class="chart"><span>${label}</span><b>${value}</b><div class="bar"><i style="width:${max?v/max*100:0}%"></i></div>${note?`<small>${note}</small>`:''}</li>`;
+const stat=(label,value)=>`<li><span>${label}</span><b>${value}</b></li>`;
+const total=list=>sum(list.map(e=>e.amt));
+
+function insights(){
+  const now=new Date(), all=data.log.filter(e=>e.type==='expense');
+  const monthStart=back=>new Date(now.getFullYear(),now.getMonth()-back,1);
+  const between=(a,b)=>all.filter(e=>{const d=new Date(e.date);return d>=a&&d<b});
+
+  // Which item takes the most
+  const n=+$('period').value;
+  const list=n?between(monthStart(n-1),monthStart(-1)):all, spent=total(list);
+  const items=EXPENSES.map(x=>[x,total(list.filter(e=>e.exp===x))]).sort((a,b)=>b[1]-a[1]);
+  const pc=v=>spent?Math.round(v/spent*100):0;
+  $('top').textContent=spent?`${items[0][0]} takes the most: ${pc(items[0][1])}% of your spending.`:'No expenses in this period yet.';
+  $('share').innerHTML=items.map(([x,v])=>row(x,fmt(v),v,items[0][1],pc(v)+'% of spending')).join('');
+
+  // Six month trend
+  const months=[5,4,3,2,1,0].map(b=>[monthStart(b).toLocaleDateString('en-GB',{month:'short',year:'numeric'}),total(between(monthStart(b),monthStart(b-1)))]);
+  const max=Math.max(...months.map(m=>m[1]));
+  $('trend').innerHTML=months.map(([m,v])=>row(m,fmt(v),v,max)).join('');
+
+  // Habits
+  const thisM=total(between(monthStart(0),monthStart(-1)));
+  const lastSame=total(between(monthStart(1),new Date(now.getFullYear(),now.getMonth()-1,Math.min(now.getDate(),new Date(now.getFullYear(),now.getMonth(),0).getDate())+1)));
+  const daysInMonth=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+  const recent=all.filter(e=>now-new Date(e.date)<90*864e5);
+  const days=recent.length?Math.ceil((now-new Date(recent[recent.length-1].date))/864e5):0;
+  const daily=days>=7?total(recent)/days:0;
+  const liq=sum(data.accounts.filter(a=>a.liquid).map(a=>a.bal));
+  const big=list.reduce((m,e)=>!m||e.amt>m.amt?e:m,null);
+  const need='Needs a week of entries';
+  $('stats').innerHTML=
+    stat('Against same days last month',lastSame?`${thisM>=lastSame?'Up':'Down'} ${Math.round(Math.abs(thisM-lastSame)/lastSame*100)}%`:'No data for last month')+
+    stat('Average spend per day',daily?fmt(Math.round(daily)):need)+
+    stat('Likely total this month',daily?fmt(Math.round(thisM+daily*(daysInMonth-now.getDate()))):need)+
+    stat('Liquid money would last',daily?`About ${Math.floor(liq/daily)} days`:need)+
+    stat('Biggest expense in period',big?`${big.exp}, ${fmt(big.amt)}`:'None yet');
+}
+
 function setupForm(){
   $('setup').innerHTML=data.accounts.map((a,i)=>`<label>${a.name}<input type="number" step="0.01" inputmode="decimal" id="b${i}" value="${a.bal/100}"></label><label><input type="checkbox" id="l${i}" ${a.liquid?'checked':''}>Liquid</label>`).join('');
 }
 
+$('period').onchange=insights;
+$('eye').onclick=()=>{hide=!hide;localStorage.setItem('myMoneyHide',hide?'1':'0');render()};
 $('exp').innerHTML=EXPENSES.map(x=>`<option>${x}</option>`).join('');
 $('save').onclick=()=>{
   const amt=toP($('amt').value), i=+$('from').value, a=data.accounts[i];
