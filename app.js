@@ -1,6 +1,7 @@
 const KEY='myMoney';
 const EXPENSES=['Mom','Household','Personal','Transport','Airtime / Bundle','Other expenditure'];
 const NAMES=['Long term investment','Retirement money','GT Bank','First Bank Ghana','First Atlantic Bank','Mobile Money','Mobile money savings','Achieve app savings','Cash'];
+const SOURCE='Mobile Money';
 const LOCKED=['Long term investment','Retirement money','Achieve app savings'];
 const $=id=>document.getElementById(id);
 
@@ -16,6 +17,14 @@ function toast(m){$('toast').textContent=m;clearTimeout(toast.t);toast.t=setTime
 function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
 function entry(e){data.log.unshift({id:Date.now(),date:new Date().toISOString(),...e})}
 
+// Fill an account list, keeping the current choice
+function pick(id,saved,fallback){
+  const index=n=>data.accounts.findIndex(a=>a.name===n);
+  let v=$(id).value||saved;
+  if(!v||!data.accounts[v])v=Math.max(0,index(fallback));
+  $(id).innerHTML=data.accounts.map((a,i)=>`<option value="${i}">${a.name} (${fmt(a.bal)})</option>`).join('');
+  $(id).value=v;
+}
 function render(){
   const total=sum(data.accounts.map(a=>a.bal));
   const liq=sum(data.accounts.filter(a=>a.liquid).map(a=>a.bal));
@@ -24,14 +33,15 @@ function render(){
   $('locked').textContent=fmt(total-liq);$('pct').textContent='('+pct+'%)';
   $('fill').style.width=pct+'%';
   $('accounts').innerHTML=data.accounts.map((a,i)=>`<li data-i="${i}" tabindex="0"><span>${a.name}<small>${a.liquid?'Liquid':'Locked'}</small></span><b>${fmt(a.bal)}</b></li>`).join('');
-  const keep=$('from').value;
-  $('from').innerHTML=data.accounts.map((a,i)=>`<option value="${i}">${a.name} (${fmt(a.bal)})</option>`).join('');
-  if(keep)$('from').value=keep;
-  const now=new Date(), mine=data.log.filter(e=>{const d=new Date(e.date);if(e.type==='auto')return `<li><span>${e.ok?'':'Declined: '}${fmt(e.amt)} to ${data.accounts[e.acc].name}<small>Standing order, ${day}${e.ok?'':', not enough in Mobile Money'}</small></span></li>`;
-    return e.type==='expense'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+  pick('from',localStorage.getItem('myMoneyFrom'),SOURCE);
+  pick('tFrom',null,'GT Bank');
+  pick('tTo',null,SOURCE);
+  const now=new Date(), mine=data.log.filter(e=>{const d=new Date(e.date);return e.type==='expense'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
   $('month').innerHTML=EXPENSES.map(x=>`<li><span>${x}</span><b>${fmt(sum(mine.filter(e=>e.exp===x).map(e=>e.amt)))}</b></li>`).join('')+`<li><b>Total</b><b>${fmt(sum(mine.map(e=>e.amt)))}</b></li>`;
   $('log').innerHTML=data.log.map(e=>{
     const day=new Date(e.date).toLocaleDateString('en-GB');
+    if(e.type==='auto')return `<li><span>${e.ok?'':'Declined: '}${fmt(e.amt)} to ${data.accounts[e.acc].name}<small>Standing order, ${day}${e.ok?'':', not enough in Mobile Money'}</small></span></li>`;
+    if(e.type==='transfer')return `<li><span>Transfer ${fmt(e.amt)}<small>${data.accounts[e.from].name} to ${data.accounts[e.acc].name}, ${day}</small></span><button class="alt" data-undo="${e.id}">Delete</button></li>`;
     return e.type==='expense'
       ?`<li><span>Dr ${e.exp} ${fmt(e.amt)}<small>Cr ${data.accounts[e.acc].name}, ${day} ${esc(e.note)}</small></span><button class="alt" data-undo="${e.id}">Delete</button></li>`
       :`<li><span>${data.accounts[e.acc].name}<small>Balance ${e.amt<0?'reduced':'increased'} by ${fmt(Math.abs(e.amt))}, ${day}</small></span></li>`;
@@ -83,7 +93,6 @@ function insights(){
 }
 
 // Daily standing orders from Mobile Money
-const SOURCE='Mobile Money';
 const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function prepareOrders(){
   data.orders=data.orders||[{to:'Achieve app savings',amt:500,on:true},{to:'Mobile money savings',amt:200,on:true}];
@@ -126,9 +135,20 @@ $('save').onclick=()=>{
   if(!(amt>0))return toast('Enter an amount above zero');
   if(amt>a.bal)return toast('Not enough in '+a.name);
   a.bal-=amt;
+  localStorage.setItem('myMoneyFrom',i);
   entry({type:'expense',exp:$('exp').value,acc:i,amt,note:$('note').value.trim()});
   $('amt').value=$('note').value='';
   save();toast('Expense saved');
+};
+$('transfer').onclick=()=>{
+  const amt=toP($('tAmt').value), from=+$('tFrom').value, to=+$('tTo').value, a=data.accounts[from];
+  if(!(amt>0))return toast('Enter an amount above zero');
+  if(from===to)return toast('Choose two different accounts');
+  if(amt>a.bal)return toast('Not enough in '+a.name);
+  a.bal-=amt;data.accounts[to].bal+=amt;
+  entry({type:'transfer',from,acc:to,amt});
+  $('tAmt').value='';
+  save();setupForm();toast('Transfer saved');
 };
 let sel=0;
 $('accounts').onclick=e=>{
@@ -151,9 +171,13 @@ $('log').onclick=e=>{
   // two taps to delete
   if(e.target.textContent==='Delete'){e.target.textContent='Tap again';return}
   const x=data.log.find(l=>l.id===id);
-  data.accounts[x.acc].bal+=x.amt;
+  if(x.type==='transfer'){
+    const to=data.accounts[x.acc];
+    if(x.amt>to.bal)return toast('Not enough left in '+to.name+' to reverse this');
+    to.bal-=x.amt;data.accounts[x.from].bal+=x.amt;
+  }else data.accounts[x.acc].bal+=x.amt;
   data.log=data.log.filter(l=>l.id!==id);
-  save();setupForm();toast('Expense deleted and money returned');
+  save();setupForm();toast('Entry deleted and money returned');
 };
 $('saveSetup').onclick=()=>{
   data.accounts.forEach((a,i)=>{a.bal=toP($('b'+i).value)||0;a.liquid=$('l'+i).checked});

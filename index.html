@@ -24,6 +24,11 @@
     <label>Amount (GH₵)<input id="amt" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
     <label>Note (optional)<input id="note" maxlength="60"></label>
     <button id="save">Save expense</button>
+    <h2>Transfer between accounts</h2>
+    <label>From<select id="tFrom"></select></label>
+    <label>To<select id="tTo"></select></label>
+    <label>Amount (GH₵)<input id="tAmt" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
+    <button id="transfer">Transfer money</button>
     <h2>Holdings</h2>
     <p class="hint">Tap an account to add money or correct its balance.</p>
     <ul id="accounts"></ul>
