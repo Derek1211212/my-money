@@ -27,7 +27,8 @@ function render(){
   const keep=$('from').value;
   $('from').innerHTML=data.accounts.map((a,i)=>`<option value="${i}">${a.name} (${fmt(a.bal)})</option>`).join('');
   if(keep)$('from').value=keep;
-  const now=new Date(), mine=data.log.filter(e=>{const d=new Date(e.date);return e.type==='expense'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+  const now=new Date(), mine=data.log.filter(e=>{const d=new Date(e.date);if(e.type==='auto')return `<li><span>${e.ok?'':'Declined: '}${fmt(e.amt)} to ${data.accounts[e.acc].name}<small>Standing order, ${day}${e.ok?'':', not enough in Mobile Money'}</small></span></li>`;
+    return e.type==='expense'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
   $('month').innerHTML=EXPENSES.map(x=>`<li><span>${x}</span><b>${fmt(sum(mine.filter(e=>e.exp===x).map(e=>e.amt)))}</b></li>`).join('')+`<li><b>Total</b><b>${fmt(sum(mine.map(e=>e.amt)))}</b></li>`;
   $('log').innerHTML=data.log.map(e=>{
     const day=new Date(e.date).toLocaleDateString('en-GB');
@@ -79,6 +80,38 @@ function insights(){
     stat('Likely total this month',daily?fmt(Math.round(thisM+daily*(daysInMonth-now.getDate()))):need)+
     stat('Liquid money would last',daily?`About ${Math.floor(liq/daily)} days`:need)+
     stat('Biggest expense in period',big?`${big.exp}, ${fmt(big.amt)}`:'None yet');
+}
+
+// Daily standing orders from Mobile Money
+const SOURCE='Mobile Money';
+const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function prepareOrders(){
+  data.orders=data.orders||[{to:'Achieve app savings',amt:500,on:true},{to:'Mobile money savings',amt:200,on:true}];
+  // First deduction is the day after this feature is first opened
+  data.lastRun=data.lastRun||dayKey(new Date());
+}
+// Applies every day not yet processed, including days the app was closed
+function runOrders(){
+  prepareOrders();
+  const today=dayKey(new Date()), from=data.accounts.findIndex(a=>a.name===SOURCE);
+  let done=0,declined=0;
+  const d=new Date(data.lastRun+'T12:00');
+  while(dayKey(d)<today){
+    d.setDate(d.getDate()+1);
+    for(const o of data.orders){
+      const to=data.accounts.findIndex(a=>a.name===o.to);
+      if(!o.on||!(o.amt>0)||from<0||to<0)continue;
+      const ok=data.accounts[from].bal>=o.amt;
+      if(ok){data.accounts[from].bal-=o.amt;data.accounts[to].bal+=o.amt;done++}else declined++;
+      data.log.unshift({id:d.getTime()+to,date:d.toISOString(),type:'auto',acc:to,amt:o.amt,ok});
+    }
+    data.lastRun=dayKey(d);
+  }
+  save();setupForm();
+  if(done||declined)toast(`Standing orders: ${done} paid, ${declined} declined`);
+}
+function ordersForm(){
+  $('orders').innerHTML=data.orders.map((o,i)=>`<label>Daily to ${o.to} (GH₵)<input type="number" step="0.01" min="0" inputmode="decimal" id="o${i}" value="${o.amt/100}"></label><label><input type="checkbox" id="on${i}" ${o.on?'checked':''}>Active</label>`).join('');
 }
 
 function setupForm(){
@@ -136,7 +169,7 @@ $('restore').onchange=async e=>{
   try{
     const d=JSON.parse(await e.target.files[0].text());
     if(!Array.isArray(d.accounts)||!Array.isArray(d.log))throw 0;
-    data=d;save();setupForm();toast('Backup restored');
+    data=d;prepareOrders();ordersForm();runOrders();toast('Backup restored');
   }catch{toast('That file is not a valid backup')}
 };
 document.querySelector('nav').onclick=e=>{
@@ -146,6 +179,13 @@ document.querySelector('nav').onclick=e=>{
   if(t==='settings')setupForm();
   scrollTo(0,0);
 };
-render();setupForm();
+$('saveOrders').onclick=()=>{
+  data.orders.forEach((o,i)=>{o.amt=toP($('o'+i).value)||0;o.on=$('on'+i).checked});
+  save();toast('Standing orders saved');
+};
+prepareOrders();ordersForm();runOrders();
+// Check again when you return to the app, or if it stays open past midnight
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dayKey(new Date())>data.lastRun)runOrders()});
+setInterval(()=>{if(dayKey(new Date())>data.lastRun)runOrders()},60000);
 navigator.storage?.persist?.();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
