@@ -1,0 +1,28 @@
+:root{color-scheme:light dark;--bg:#eef3ef;--card:#fff;--ink:#14261f;--mute:#5c6f66;--green:#0f4c3a;--gold:#e0a62e}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1713;--card:#16241e;--ink:#e6efe9;--mute:#93a79d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;padding-bottom:90px}
+header{background:var(--green);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 18px}
+header p{margin:0}h1{margin:2px 0 14px;font-size:2.4rem;font-variant-numeric:tabular-nums}
+.bar{height:12px;background:#ffffff33;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--gold)}
+.split{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:.85rem}
+.split em{font-style:normal}
+main{max-width:520px;margin:auto;padding:0 16px}
+h2{font-size:1.05rem;margin:24px 0 8px}
+label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0}
+input,select{display:block;width:100%;margin-top:4px;padding:12px;font-size:16px;border:1px solid #8886;border-radius:8px;background:var(--card);color:var(--ink)}
+input[type=checkbox]{display:inline;width:auto;margin-right:6px}
+button{width:100%;padding:13px;margin-top:8px;font-size:1rem;border:0;border-radius:8px;background:var(--green);color:#fff}
+button.alt{background:transparent;color:var(--ink);border:1px solid #8888}
+ul{list-style:none;padding:0;margin:0;background:var(--card);border-radius:8px}
+li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border-bottom:1px solid #8883}
+li small{display:block;color:var(--mute)}
+li button{width:auto;margin:0;padding:6px 10px;font-size:.8rem}
+.hint{color:var(--mute);font-size:.85rem;margin:0 0 8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{margin:0;background:none;color:var(--mute);border-radius:0}
+nav button.on{color:var(--ink);box-shadow:inset 0 3px var(--gold)}
+dialog{border:0;border-radius:12px;background:var(--card);color:var(--ink);width:min(90vw,380px)}
+#toast{position:fixed;bottom:80px;left:16px;right:16px;background:#000d;color:#fff;padding:12px;border-radius:8px;text-align:center}
+#toast:empty{display:none}

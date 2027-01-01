@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f4c3a">
+<title>My Money</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p>Total money</p><h1 id="total"></h1>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="split"><span>Liquid <b id="liquid"></b> <em id="pct"></em></span><span>Locked <b id="locked"></b></span></div>
+</header>
+<main>
+  <section id="home">
+    <h2>Record an expense</h2>
+    <label>Debit (what it was for)<select id="exp"></select></label>
+    <label>Credit (paid from)<select id="from"></select></label>
+    <label>Amount (GH₵)<input id="amt" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
+    <label>Note (optional)<input id="note" maxlength="60"></label>
+    <button id="save">Save expense</button>
+    <h2>Holdings</h2>
+    <p class="hint">Tap an account to add money or correct its balance.</p>
+    <ul id="accounts"></ul>
+  </section>
+  <section id="history" hidden>
+    <h2>Spent this month</h2><ul id="month"></ul>
+    <h2>All entries</h2><ul id="log"></ul>
+  </section>
+  <section id="settings" hidden>
+    <h2>Opening balances and liquidity</h2>
+    <p class="hint">Tick the accounts you can spend from quickly.</p>
+    <div id="setup"></div>
+    <button id="saveSetup">Save balances</button>
+    <h2>Backup</h2>
+    <button id="backup" class="alt">Download backup</button>
+    <label>Restore from backup<input id="restore" type="file" accept=".json"></label>
+  </section>
+</main>
+<nav>
+  <button data-tab="home" class="on">Home</button>
+  <button data-tab="history">History</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+<dialog id="dlg">
+  <h2 id="dName"></h2>
+  <label>Amount (GH₵)<input id="dAmt" type="number" inputmode="decimal" step="0.01"></label>
+  <button id="dAdd">Add money received</button>
+  <button id="dSet" class="alt">Set as new balance</button>
+  <button id="dClose" class="alt">Cancel</button>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

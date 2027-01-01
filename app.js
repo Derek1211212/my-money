@@ -1,0 +1,103 @@
+const KEY='myMoney';
+const EXPENSES=['Mom','Household','Personal','Transport','Airtime / Bundle','Other expenditure'];
+const NAMES=['Long term investment','Retirement money','GT Bank','First Bank Ghana','First Atlantic Bank','Mobile Money','Mobile money savings','Achieve app savings','Cash'];
+const LOCKED=['Long term investment','Retirement money','Achieve app savings'];
+const $=id=>document.getElementById(id);
+
+// Money is stored in pesewas (whole numbers) to avoid rounding errors
+let data=JSON.parse(localStorage.getItem(KEY)||'null')||{
+  accounts:NAMES.map(n=>({name:n,bal:0,liquid:!LOCKED.includes(n)})),log:[]};
+const fmt=p=>'GH₵ '+(p/100).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const toP=v=>Math.round(parseFloat(v)*100);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const sum=list=>list.reduce((t,x)=>t+x,0);
+function toast(m){$('toast').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').textContent='',2500)}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function entry(e){data.log.unshift({id:Date.now(),date:new Date().toISOString(),...e})}
+
+function render(){
+  const total=sum(data.accounts.map(a=>a.bal));
+  const liq=sum(data.accounts.filter(a=>a.liquid).map(a=>a.bal));
+  const pct=total>0?Math.max(0,Math.min(100,Math.round(liq/total*100))):0;
+  $('total').textContent=fmt(total);$('liquid').textContent=fmt(liq);
+  $('locked').textContent=fmt(total-liq);$('pct').textContent='('+pct+'%)';
+  $('fill').style.width=pct+'%';
+  $('accounts').innerHTML=data.accounts.map((a,i)=>`<li data-i="${i}" tabindex="0"><span>${a.name}<small>${a.liquid?'Liquid':'Locked'}</small></span><b>${fmt(a.bal)}</b></li>`).join('');
+  const keep=$('from').value;
+  $('from').innerHTML=data.accounts.map((a,i)=>`<option value="${i}">${a.name} (${fmt(a.bal)})</option>`).join('');
+  if(keep)$('from').value=keep;
+  const now=new Date(), mine=data.log.filter(e=>{const d=new Date(e.date);return e.type==='expense'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+  $('month').innerHTML=EXPENSES.map(x=>`<li><span>${x}</span><b>${fmt(sum(mine.filter(e=>e.exp===x).map(e=>e.amt)))}</b></li>`).join('')+`<li><b>Total</b><b>${fmt(sum(mine.map(e=>e.amt)))}</b></li>`;
+  $('log').innerHTML=data.log.map(e=>{
+    const day=new Date(e.date).toLocaleDateString('en-GB');
+    return e.type==='expense'
+      ?`<li><span>Dr ${e.exp} ${fmt(e.amt)}<small>Cr ${data.accounts[e.acc].name}, ${day} ${esc(e.note)}</small></span><button class="alt" data-undo="${e.id}">Delete</button></li>`
+      :`<li><span>${data.accounts[e.acc].name}<small>Balance ${e.amt<0?'reduced':'increased'} by ${fmt(Math.abs(e.amt))}, ${day}</small></span></li>`;
+  }).join('')||'<li>No entries yet. Record an expense on Home.</li>';
+}
+function setupForm(){
+  $('setup').innerHTML=data.accounts.map((a,i)=>`<label>${a.name}<input type="number" step="0.01" inputmode="decimal" id="b${i}" value="${a.bal/100}"></label><label><input type="checkbox" id="l${i}" ${a.liquid?'checked':''}>Liquid</label>`).join('');
+}
+
+$('exp').innerHTML=EXPENSES.map(x=>`<option>${x}</option>`).join('');
+$('save').onclick=()=>{
+  const amt=toP($('amt').value), i=+$('from').value, a=data.accounts[i];
+  if(!(amt>0))return toast('Enter an amount above zero');
+  if(amt>a.bal)return toast('Not enough in '+a.name);
+  a.bal-=amt;
+  entry({type:'expense',exp:$('exp').value,acc:i,amt,note:$('note').value.trim()});
+  $('amt').value=$('note').value='';
+  save();toast('Expense saved');
+};
+let sel=0;
+$('accounts').onclick=e=>{
+  const li=e.target.closest('li');if(!li)return;
+  sel=+li.dataset.i;$('dName').textContent=data.accounts[sel].name;$('dAmt').value='';$('dlg').showModal();
+};
+$('accounts').onkeydown=e=>{if(e.key==='Enter')e.target.click()};
+function change(isSet){
+  const v=toP($('dAmt').value), a=data.accounts[sel];
+  if(isNaN(v)||v<0||(!isSet&&v===0))return toast('Enter a valid amount');
+  const diff=isSet?v-a.bal:v;
+  a.bal+=diff;entry({type:'balance',acc:sel,amt:diff});
+  $('dlg').close();save();setupForm();toast('Balance updated');
+}
+$('dAdd').onclick=()=>change(false);
+$('dSet').onclick=()=>change(true);
+$('dClose').onclick=()=>$('dlg').close();
+$('log').onclick=e=>{
+  const id=+e.target.dataset.undo;if(!id)return;
+  // two taps to delete
+  if(e.target.textContent==='Delete'){e.target.textContent='Tap again';return}
+  const x=data.log.find(l=>l.id===id);
+  data.accounts[x.acc].bal+=x.amt;
+  data.log=data.log.filter(l=>l.id!==id);
+  save();setupForm();toast('Expense deleted and money returned');
+};
+$('saveSetup').onclick=()=>{
+  data.accounts.forEach((a,i)=>{a.bal=toP($('b'+i).value)||0;a.liquid=$('l'+i).checked});
+  save();toast('Balances saved');
+};
+$('backup').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  link.download='money-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  link.click();
+};
+$('restore').onchange=async e=>{
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(d.accounts)||!Array.isArray(d.log))throw 0;
+    data=d;save();setupForm();toast('Backup restored');
+  }catch{toast('That file is not a valid backup')}
+};
+document.querySelector('nav').onclick=e=>{
+  const t=e.target.dataset.tab;if(!t)return;
+  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));
+  if(t==='settings')setupForm();
+  scrollTo(0,0);
+};
+render();setupForm();
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
