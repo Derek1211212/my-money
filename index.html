@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header>
@@ -18,17 +18,21 @@
 </header>
 <main>
   <section id="home">
+    <div id="safe" hidden></div>
     <h2>Record an expense</h2>
-    <label>Debit (what it was for)<select id="exp"></select></label>
+    <div id="chips" role="group" aria-label="What it was for"></div>
+    <select id="exp" hidden></select>
     <label>Credit (paid from)<select id="from"></select></label>
     <label>Amount (GH₵)<input id="amt" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
+    <label>Date<input id="when" type="date"></label>
     <label>Note (optional)<input id="note" maxlength="60"></label>
     <button id="save">Save expense</button>
-    <h2>Transfer between accounts</h2>
+    <details><summary>Transfer between accounts</summary>
     <label>From<select id="tFrom"></select></label>
     <label>To<select id="tTo"></select></label>
     <label>Amount (GH₵)<input id="tAmt" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
     <button id="transfer">Transfer money</button>
+    </details>
     <h2>Holdings</h2>
     <p class="hint">Tap an account to add money or correct its balance.</p>
     <ul id="accounts"></ul>
@@ -38,6 +42,14 @@
     <h2>All entries</h2><ul id="log"></ul>
   </section>
   <section id="insights" hidden>
+    <h2>This month</h2><ul id="flow"></ul>
+    <h2>Budgets</h2><ul id="budgetList"></ul>
+    <h2>Total money trend</h2>
+    <div class="card"><svg viewBox="0 0 290 80" role="img" aria-label="Total money over 30 days"><polyline id="line" fill="none" stroke="#e0a62e" stroke-width="3" stroke-linejoin="round"/></svg><p id="change"></p></div>
+    <h2>Spending split this month</h2>
+    <div class="card split-donut"><div id="donut"></div><div id="legend"></div></div>
+    <h2>Daily spending this month</h2>
+    <div class="card" id="cal"></div>
     <h2>Where your money goes</h2>
     <select id="period" aria-label="Period"><option value="1">This month</option><option value="3">Last 3 months</option><option value="0">All time</option></select>
     <p id="top"></p><ul id="share"></ul>
@@ -49,6 +61,9 @@
     <p class="hint">Tick the accounts you can spend from quickly.</p>
     <div id="setup"></div>
     <button id="saveSetup">Save balances</button>
+    <h2>Monthly budgets</h2>
+    <div id="budgets"></div>
+    <button id="saveBudgets">Save budgets</button>
     <h2>Daily standing orders</h2>
     <p class="hint">Taken from Mobile Money each day. Changes apply from the next deduction.</p>
     <div id="orders"></div>
@@ -59,10 +74,10 @@
   </section>
 </main>
 <nav>
-  <button data-tab="home" class="on">Home</button>
-  <button data-tab="history">History</button>
-  <button data-tab="insights">Insights</button>
-  <button data-tab="settings">Settings</button>
+  <button data-tab="home" class="on"><i aria-hidden="true">⌂</i>Home</button>
+  <button data-tab="history"><i aria-hidden="true">☰</i>History</button>
+  <button data-tab="insights"><i aria-hidden="true">◔</i>Insights</button>
+  <button data-tab="settings"><i aria-hidden="true">⚙</i>Settings</button>
 </nav>
 <dialog id="dlg">
   <h2 id="dName"></h2>
@@ -72,6 +87,6 @@
   <button id="dClose" class="alt">Cancel</button>
 </dialog>
 <div id="toast" role="status"></div>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

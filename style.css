@@ -31,3 +31,26 @@ li.chart{display:grid;grid-template-columns:1fr auto;gap:4px 10px}
 li.chart .bar{grid-column:1/-1;background:#8883;height:8px}
 li.chart small{grid-column:1/-1}
 body.private #setup,body.private #saveSetup{display:none}
+
+/* Refreshed layout */
+header{border-radius:0 0 24px 24px}
+ul,.card,details{background:var(--card);border-radius:14px}
+.card,details{padding:14px}
+details{margin-top:24px}summary{font-weight:600;cursor:pointer}
+input,select,button{border-radius:12px}
+button:focus-visible,li:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+nav button{border-radius:0}nav i{display:block;font-style:normal;font-size:1.3rem}
+[hidden]{display:none!important}
+#safe{margin-top:16px;padding:14px;border-left:5px solid var(--gold);background:var(--card);border-radius:8px}
+#safe b{display:block;font-size:1.8rem}#safe small{color:var(--mute)}
+#chips{display:flex;flex-wrap:wrap;gap:8px}
+#chips button{width:auto;margin:0;padding:9px 14px;background:var(--card);color:var(--ink);border:1px solid #8886;border-radius:99px}
+#chips button.on{background:var(--gold);border-color:var(--gold);color:#14261f}
+li.near .bar i{background:#e07b2e}li.over .bar i{background:#c8443c}li.over small{color:#c8443c}
+svg{width:100%;height:auto}
+.split-donut{display:flex;gap:16px;align-items:center}
+#donut{width:120px;height:120px;flex:none;border-radius:50%;-webkit-mask:radial-gradient(circle,#0000 55%,#000 56%);mask:radial-gradient(circle,#0000 55%,#000 56%)}
+#legend{font-size:.85rem}#legend span{display:block;margin:4px 0}#legend i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+#cal button{margin:0;padding:8px 0;font-size:.8rem;color:var(--ink);border-radius:6px}
+body.private #budgets,body.private #saveBudgets{display:none}

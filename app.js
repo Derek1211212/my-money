@@ -15,7 +15,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const sum=list=>list.reduce((t,x)=>t+x,0);
 function toast(m){$('toast').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').textContent='',2500)}
 function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
-function entry(e){data.log.unshift({id:Date.now(),date:new Date().toISOString(),...e})}
+function entry(e){data.log.unshift({id:Date.now(),date:new Date().toISOString(),...e});data.log.sort((a,b)=>new Date(b.date)-new Date(a.date))}
 
 // Fill an account list, keeping the current choice
 function pick(id,saved,fallback){
@@ -49,7 +49,7 @@ function render(){
   document.body.classList.toggle('private',hide);
   $('eye').textContent=hide?'🙈':'👁';
   $('eye').setAttribute('aria-label',hide?'Show balances':'Hide balances');
-  insights();
+  insights();extras();
 }
 // A horizontal bar row: label, value and length relative to max
 const row=(label,value,v,max,note='')=>`<li class="chart"><span>${label}</span><b>${value}</b><div class="bar"><i style="width:${max?v/max*100:0}%"></i></div>${note?`<small>${note}</small>`:''}</li>`;
@@ -136,8 +136,8 @@ $('save').onclick=()=>{
   if(amt>a.bal)return toast('Not enough in '+a.name);
   a.bal-=amt;
   localStorage.setItem('myMoneyFrom',i);
-  entry({type:'expense',exp:$('exp').value,acc:i,amt,note:$('note').value.trim()});
-  $('amt').value=$('note').value='';
+  entry({type:'expense',...($('when').value&&$('when').value<dayKey(new Date())?{date:new Date($('when').value+'T12:00').toISOString()}:{}),exp:$('exp').value,acc:i,amt,note:$('note').value.trim()});
+  $('amt').value=$('note').value='';$('when').value=dayKey(new Date());
   save();toast('Expense saved');
 };
 $('transfer').onclick=()=>{
@@ -160,7 +160,7 @@ function change(isSet){
   const v=toP($('dAmt').value), a=data.accounts[sel];
   if(isNaN(v)||v<0||(!isSet&&v===0))return toast('Enter a valid amount');
   const diff=isSet?v-a.bal:v;
-  a.bal+=diff;entry({type:'balance',acc:sel,amt:diff});
+  a.bal+=diff;entry({type:'balance',acc:sel,amt:diff,income:!isSet});
   $('dlg').close();save();setupForm();toast('Balance updated');
 }
 $('dAdd').onclick=()=>change(false);
@@ -180,7 +180,7 @@ $('log').onclick=e=>{
   save();setupForm();toast('Entry deleted and money returned');
 };
 $('saveSetup').onclick=()=>{
-  data.accounts.forEach((a,i)=>{a.bal=toP($('b'+i).value)||0;a.liquid=$('l'+i).checked});
+  data.accounts.forEach((a,i)=>{const v=toP($('b'+i).value)||0;if(v!==a.bal)entry({type:'balance',acc:i,amt:v-a.bal});a.bal=v;a.liquid=$('l'+i).checked});
   save();toast('Balances saved');
 };
 $('backup').onclick=()=>{
@@ -193,13 +193,13 @@ $('restore').onchange=async e=>{
   try{
     const d=JSON.parse(await e.target.files[0].text());
     if(!Array.isArray(d.accounts)||!Array.isArray(d.log))throw 0;
-    data=d;prepareOrders();ordersForm();runOrders();toast('Backup restored');
+    data=d;prepareOrders();ordersForm();budgetForm();runOrders();toast('Backup restored');
   }catch{toast('That file is not a valid backup')}
 };
 document.querySelector('nav').onclick=e=>{
-  const t=e.target.dataset.tab;if(!t)return;
+  const t=e.target.closest('button')?.dataset.tab;if(!t)return;
   document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   if(t==='settings')setupForm();
   scrollTo(0,0);
 };
@@ -207,7 +207,58 @@ $('saveOrders').onclick=()=>{
   data.orders.forEach((o,i)=>{o.amt=toP($('o'+i).value)||0;o.on=$('on'+i).checked});
   save();toast('Standing orders saved');
 };
-prepareOrders();ordersForm();runOrders();
+// Budgets, income and charts
+const COLORS=['#e0a62e','#2f9e76','#4d86c6','#c8615a','#8a6fc0','#8c9a94'];
+function extras(){
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth(), budgets=data.budgets||{};
+  const month=data.log.filter(e=>{const d=new Date(e.date);return d.getMonth()===m&&d.getFullYear()===y});
+  const spends=month.filter(e=>e.type==='expense'), out=total(spends), inc=total(month.filter(e=>e.income));
+  const days=new Date(y,m+1,0).getDate(), left=days-now.getDate()+1;
+  const of=x=>total(spends.filter(e=>e.exp===x));
+
+  $('flow').innerHTML=stat('Money in',fmt(inc))+stat('Money out',fmt(out))+
+    stat('Share of income not spent',inc?Math.round((inc-out)/inc*100)+'%':'Record money received first');
+
+  const set=EXPENSES.filter(x=>budgets[x]>0);
+  $('budgetList').innerHTML=set.map(x=>{const v=of(x),b=budgets[x];
+    return row(x,fmt(v)+' of '+fmt(b),Math.min(v,b),b,v>b?'Over by '+fmt(v-b):fmt(b-v)+' left').replace('class="chart"',`class="chart${v>b?' over':v>b*.8?' near':''}"`)}).join('')||'<li>Set monthly budgets in Settings.</li>';
+  const room=sum(set.map(x=>Math.max(0,budgets[x]-of(x))));
+  $('safe').hidden=!set.length;
+  $('safe').innerHTML=`<small>Budget left per day</small><b>${fmt(Math.floor(room/left))}</b><small>${left} day${left>1?'s':''} to go, budgeted categories only</small>`;
+
+  let at=0;
+  const parts=EXPENSES.map((x,i)=>[x,of(x),COLORS[i%6]]).filter(p=>p[1]);
+  const stops=parts.map(([,v,c])=>`${c} ${at/out*100}% ${(at+=v)/out*100}%`).join();
+  $('donut').style.background=out?`conic-gradient(${stops})`:'#8883';
+  $('legend').innerHTML=parts.map(([x,v,c])=>`<span><i style="background:${c}"></i>${x} ${Math.round(v/out*100)}%</span>`).join('')||'No spending this month.';
+
+  // Calendar: darker means more spent
+  const byDay=Array.from({length:days},(_,i)=>total(spends.filter(e=>new Date(e.date).getDate()===i+1)));
+  const max=Math.max(...byDay), pad=(new Date(y,m,1).getDay()+6)%7;
+  $('cal').innerHTML=['M','T','W','T','F','S','S'].map(d=>`<small>${d}</small>`).join('')+'<span></span>'.repeat(pad)+
+    byDay.map((v,i)=>`<button type="button" style="background:rgba(224,166,46,${v?.25+.75*v/max:.08})" data-say="${i+1}: ${fmt(v)}">${i+1}</button>`).join('');
+
+  // Total money over 30 days, worked back from today's total
+  const now_=sum(data.accounts.map(a=>a.bal));
+  const pts=Array.from({length:30},(_,i)=>{const end=new Date(y,m,now.getDate()-28+i);
+    return now_-sum(data.log.filter(e=>new Date(e.date)>=end).map(e=>e.type==='expense'?-e.amt:e.type==='balance'?e.amt:0))});
+  const lo=Math.min(...pts), span=Math.max(...pts)-lo;
+  $('line').setAttribute('points',pts.map((v,i)=>`${i*10},${span?75-(v-lo)/span*70:40}`).join(' '));
+  const change=now_-pts[0];
+  $('change').textContent=`${change<0?'Down':'Up'} ${fmt(Math.abs(change))} over 30 days`;
+}
+$('cal').onclick=e=>{if(e.target.dataset.say)toast('Day '+e.target.dataset.say)};
+$('chips').innerHTML=EXPENSES.map((x,i)=>`<button type="button" class="${i?'':'on'}">${x}</button>`).join('');
+$('chips').onclick=e=>{if(e.target.tagName!=='BUTTON')return;$('exp').value=e.target.textContent;[...$('chips').children].forEach(b=>b.classList.toggle('on',b===e.target))};
+$('when').value=$('when').max=dayKey(new Date());
+function budgetForm(){
+  $('budgets').innerHTML=EXPENSES.map((x,i)=>`<label>${x} (GH₵)<input type="number" min="0" step="0.01" inputmode="decimal" id="g${i}" value="${(data.budgets?.[x]||0)/100||''}"></label>`).join('');
+}
+$('saveBudgets').onclick=()=>{
+  data.budgets=Object.fromEntries(EXPENSES.map((x,i)=>[x,Math.max(0,toP($('g'+i).value)||0)]));
+  save();toast('Budgets saved');
+};
+prepareOrders();ordersForm();runOrders();budgetForm();
 // Check again when you return to the app, or if it stays open past midnight
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dayKey(new Date())>data.lastRun)runOrders()});
 setInterval(()=>{if(dayKey(new Date())>data.lastRun)runOrders()},60000);
