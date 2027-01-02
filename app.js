@@ -27,13 +27,17 @@ function render(){
   const keep=$('from').value;
   $('from').innerHTML=data.accounts.map((a,i)=>`<option value="${i}">${a.name} (${fmt(a.bal)})</option>`).join('');
   if(keep)$('from').value=keep;
+  if(typeof plus==='function')plus();
   const now=new Date(), mine=data.log.filter(e=>{const d=new Date(e.date);return e.type==='expense'&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
   $('month').innerHTML=EXPENSES.map(x=>`<li><span>${x}</span><b>${fmt(sum(mine.filter(e=>e.exp===x).map(e=>e.amt)))}</b></li>`).join('')+`<li><b>Total</b><b>${fmt(sum(mine.map(e=>e.amt)))}</b></li>`;
   $('log').innerHTML=data.log.map(e=>{
     const day=new Date(e.date).toLocaleDateString('en-GB');
+    const del=`<button class="alt" data-undo="${e.id}">Delete</button>`;
+    if(e.type==='income')return `<li><span>${e.src} ${fmt(e.amt)}<small>Into ${data.accounts[e.acc].name}, ${day}</small></span>${del}</li>`;
+    if(e.type==='transfer')return `<li><span>Transfer ${fmt(e.amt)}<small>${data.accounts[e.src].name} to ${data.accounts[e.acc].name}, ${day}</small></span>${del}</li>`;
     if(e.type==='auto')return `<li><span>${e.ok?'':'Declined: '}${fmt(e.amt)} to ${data.accounts[e.acc].name}<small>Standing order, ${day}${e.ok?'':', not enough in Mobile Money'}</small></span></li>`;
     return e.type==='expense'
-      ?`<li><span>Dr ${e.exp} ${fmt(e.amt)}<small>Cr ${data.accounts[e.acc].name}, ${day} ${esc(e.note)}</small></span><button class="alt" data-undo="${e.id}">Delete</button></li>`
+      ?`<li><span>Dr ${e.exp} ${fmt(e.amt)}<small>Cr ${data.accounts[e.acc].name}, ${day} ${esc(e.note)}</small></span><span><button class="alt" data-edit="${e.id}">Edit</button> <button class="alt" data-undo="${e.id}">Delete</button></span></li>`
       :`<li><span>${data.accounts[e.acc].name}<small>Balance ${e.amt<0?'reduced':'increased'} by ${fmt(Math.abs(e.amt))}, ${day}</small></span></li>`;
   }).join('')||'<li>No entries yet. Record an expense on Home.</li>';
   document.body.classList.toggle('private',hide);
@@ -120,17 +124,33 @@ function setupForm(){
 
 $('period').onchange=insights;
 $('eye').onclick=()=>{hide=!hide;localStorage.setItem('myMoneyHide',hide?'1':'0');render()};
-$('open').onclick=()=>{$('expDlg').querySelector('.msg').textContent='';$('expDlg').showModal()};
+function openExpense(x){
+  editId=x?x.id:0;$('expDlg').querySelector('.msg').textContent='';
+  $('date').value=dayKey(x?new Date(x.date):new Date());
+  $('amt').value=x?x.amt/100:'';$('note').value=x?x.note:'';
+  if(x){$('exp').value=x.exp;$('from').value=x.acc}
+  $('expDlg').showModal();
+}
+$('open').onclick=()=>openExpense();
 $('expClose').onclick=()=>$('expDlg').close();
 document.body.dataset.tab='home';
 $('exp').innerHTML=EXPENSES.map(x=>`<option>${x}</option>`).join('');
+let editId=0;
+function reverse(x){
+  if(x.type==='expense')data.accounts[x.acc].bal+=x.amt;
+  else{data.accounts[x.acc].bal-=x.amt;if(x.type==='transfer')data.accounts[x.src].bal+=x.amt}
+}
+const sortLog=()=>data.log.sort((a,b)=>b.date.localeCompare(a.date));
 $('save').onclick=()=>{
-  const amt=toP($('amt').value), i=+$('from').value, a=data.accounts[i];
+  const amt=toP($('amt').value), i=+$('from').value, a=data.accounts[i], day=$('date').value;
+  const old=data.log.find(l=>l.id===editId);
   if(!(amt>0))return toast('Enter an amount above zero');
-  if(amt>a.bal)return toast('Not enough in '+a.name);
+  if(!day||day>dayKey(new Date()))return toast('Choose today or an earlier date');
+  if(amt>a.bal+(old&&old.acc===i?old.amt:0))return toast('Not enough in '+a.name);
+  if(old){reverse(old);data.log=data.log.filter(l=>l!==old)}
   a.bal-=amt;
-  entry({type:'expense',exp:$('exp').value,acc:i,amt,note:$('note').value.trim()});
-  $('amt').value=$('note').value='';
+  entry({type:'expense',exp:$('exp').value,acc:i,amt,note:$('note').value.trim(),date:new Date(day+'T12:00').toISOString()});
+  sortLog();$('amt').value=$('note').value='';editId=0;
   $('expDlg').close();save();toast('Expense saved');
 };
 let sel=0;
@@ -143,20 +163,22 @@ function change(isSet){
   const v=toP($('dAmt').value), a=data.accounts[sel];
   if(isNaN(v)||v<0||(!isSet&&v===0))return toast('Enter a valid amount');
   const diff=isSet?v-a.bal:v;
-  a.bal+=diff;entry({type:'balance',acc:sel,amt:diff});
+  a.bal+=diff;entry(isSet?{type:'balance',acc:sel,amt:diff}:{type:'income',src:$('src').value,acc:sel,amt:diff});
   $('dlg').close();save();setupForm();toast('Balance updated');
 }
 $('dAdd').onclick=()=>change(false);
 $('dSet').onclick=()=>change(true);
 $('dClose').onclick=()=>$('dlg').close();
 $('log').onclick=e=>{
+  const ed=data.log.find(l=>l.id===+e.target.dataset.edit);
+  if(ed){openExpense(ed);return}
   const id=+e.target.dataset.undo;if(!id)return;
   // two taps to delete
   if(e.target.textContent==='Delete'){e.target.textContent='Tap again';return}
   const x=data.log.find(l=>l.id===id);
-  data.accounts[x.acc].bal+=x.amt;
+  reverse(x);
   data.log=data.log.filter(l=>l.id!==id);
-  save();setupForm();toast('Expense deleted and money returned');
+  save();setupForm();toast('Entry deleted and balances restored');
 };
 $('saveSetup').onclick=()=>{
   data.accounts.forEach((a,i)=>{a.bal=toP($('b'+i).value)||0;a.liquid=$('l'+i).checked});
@@ -164,15 +186,16 @@ $('saveSetup').onclick=()=>{
 };
 $('backup').onclick=()=>{
   const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  link.href=URL.createObjectURL(new Blob([JSON.stringify({...data,pin:undefined})],{type:'application/json'}));
   link.download='money-backup-'+new Date().toISOString().slice(0,10)+'.json';
   link.click();
+  data.backupAt=Date.now();save();
 };
 $('restore').onchange=async e=>{
   try{
     const d=JSON.parse(await e.target.files[0].text());
     if(!Array.isArray(d.accounts)||!Array.isArray(d.log))throw 0;
-    data=d;prepareOrders();ordersForm();runOrders();toast('Backup restored');
+    d.pin=data.pin;data=d;prepareOrders();ordersForm();runOrders();toast('Backup restored');
   }catch{toast('That file is not a valid backup')}
 };
 document.querySelector('nav').onclick=e=>{

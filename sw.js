@@ -1,5 +1,5 @@
-const C='money-v4';
-const FILES=['./','index.html','style.css?v=4','app.js?v=4','manifest.json','vault-192.png','vault-512.png'];
+const C='money-v5';
+const FILES=['./','plus.js?v=5','index.html','style.css?v=5','app.js?v=5','manifest.json','vault-192.png','vault-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES))));
 // Try the internet first so updates arrive; use the saved copy when offline
 self.addEventListener('fetch',e=>e.respondWith(

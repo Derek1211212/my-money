@@ -48,3 +48,8 @@ body.private #setup,body.private #saveSetup{display:none}
 #splash .ring{background:conic-gradient(var(--lime) var(--s),#2b3340 0)}
 @keyframes fill{to{--s:100%}}
 @keyframes gone{to{opacity:0;visibility:hidden}}
+#lock{position:fixed;inset:0;z-index:8;background:var(--bg);padding:30vh 40px;text-align:center}
+#lock[hidden]{display:none}
+li.over i{background:#ff7b6b}li.near i{background:#ffb84d}
+body.private #budgets,body.private #saveBudgets{display:none}
+nav button{padding:14px 2px;font-size:.75rem}

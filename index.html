@@ -8,10 +8,11 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="vault-192.png">
 <link rel="apple-touch-icon" href="vault-192.png">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="ring"><div>GH₵</div></div><h1>My Money</h1><p>Your vault</p></div>
+<div id="lock" hidden><h2>Enter your PIN</h2><input id="pinTry" type="password" inputmode="numeric" maxlength="4" aria-label="PIN"></div>
 <header>
   <div class="top"><b>Vault</b><button id="eye" aria-label="Hide balances">👁</button></div>
   <div class="ring" id="ring"><div><small>Total</small><h1 id="total"></h1><em><span id="pct"></span> liquid</em></div></div>
@@ -20,16 +21,28 @@
 
 <main>
   <section id="home">
+    <p id="remind" class="hint" hidden></p>
+    <button id="move" class="alt">Transfer between accounts</button>
     <button id="open">Record expense</button>
     <h2>Holdings</h2>
     <p class="hint">Tap an account to add money or correct its balance.</p>
     <ul id="accounts"></ul>
+  </section>
+  <section id="plan" hidden>
+    <h2>Monthly budgets</h2><ul id="budgetBars"></ul><div id="budgets"></div><button id="saveBudgets">Save budgets</button>
+    <h2>Savings goals</h2><ul id="goals"></ul>
+    <label>Goal name<input id="gName" maxlength="30"></label><label>Target (GH₵)<input id="gAmt" type="number" inputmode="decimal"></label>
+    <label>Target date<input id="gDate" type="date"></label><label>Saved in<select id="gAcc"></select></label><button id="addGoal">Add goal</button>
+    <h2>Recurring payments</h2><ul id="recur"></ul>
+    <label>Name<input id="rName" maxlength="30"></label><label>Item<select id="rExp"></select></label>
+    <label>Paid from<select id="rAcc"></select></label><label>Amount (GH₵)<input id="rAmt" type="number" inputmode="decimal"></label><button id="addRecur">Add payment</button>
   </section>
   <section id="history" hidden>
     <h2>Spent this month</h2><ul id="month"></ul>
     <h2>All entries</h2><ul id="log"></ul>
   </section>
   <section id="insights" hidden>
+    <h2>This month</h2><ul id="flow"></ul>
     <h2>Where your money goes</h2>
     <select id="period" aria-label="Period"><option value="1">This month</option><option value="3">Last 3 months</option><option value="0">All time</option></select>
     <p id="top"></p><ul id="share"></ul>
@@ -46,6 +59,8 @@
     <div id="orders"></div>
     <button id="saveOrders">Save standing orders</button>
     <p class="hint">Version 4</p>
+    <h2>PIN lock</h2><label>New 4-digit PIN (leave empty to remove)<input id="pinNew" type="password" inputmode="numeric" maxlength="4"></label><button id="savePin">Save PIN</button>
+    <h2>Export</h2><button id="csv" class="alt">Export to Excel (CSV)</button>
     <h2>Backup</h2>
     <button id="backup" class="alt">Download backup</button>
     <label>Restore from backup<input id="restore" type="file" accept=".json"></label>
@@ -53,10 +68,17 @@
 </main>
 <nav>
   <button data-tab="home" class="on">Home</button>
+  <button data-tab="plan">Plan</button>
   <button data-tab="history">History</button>
   <button data-tab="insights">Insights</button>
   <button data-tab="settings">Settings</button>
 </nav>
+<dialog id="moveDlg"><h2>Transfer</h2>
+  <label>From<select id="mFrom"></select></label><label>To<select id="mTo"></select></label>
+  <label>Amount (GH₵)<input id="mAmt" type="number" inputmode="decimal" step="0.01"></label>
+  <label>Fee, if any (GH₵)<input id="mFee" type="number" inputmode="decimal" step="0.01"></label>
+  <p class="msg"></p><button id="mSave">Transfer</button><button id="mClose" class="alt">Cancel</button>
+</dialog>
 <dialog id="expDlg">
   <h2>Record expense</h2>
     <label>Debit (what it was for)<select id="exp"></select></label>
@@ -64,18 +86,20 @@
     <label>Amount (GH₵)<input id="amt" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
     <label>Note (optional)<input id="note" maxlength="60"></label>
     <button id="save">Save expense</button>
-    <p class="msg"></p>
+    <label>Date<input id="date" type="date"></label><p class="msg"></p>
   <button id="expClose" class="alt">Cancel</button>
 </dialog>
 <dialog id="dlg">
   <p class="msg"></p>
   <h2 id="dName"></h2>
   <label>Amount (GH₵)<input id="dAmt" type="number" inputmode="decimal" step="0.01"></label>
+  <label>Source (for money received)<select id="src"><option>Salary</option><option>Gift</option><option>Other income</option></select></label>
   <button id="dAdd">Add money received</button>
   <button id="dSet" class="alt">Set as new balance</button>
   <button id="dClose" class="alt">Cancel</button>
 </dialog>
 <div id="toast" role="status"></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
+<script src="plus.js?v=5"></script>
 </body>
 </html>
